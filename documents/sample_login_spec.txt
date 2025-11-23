@@ -1,0 +1,96 @@
+Login Page Specification
+
+Feature: User Authentication
+
+Overview:
+The login page allows registered users to access their account by providing valid credentials.
+
+Page Elements:
+
+1. Username Field
+   - Element ID: username
+   - Element Type: input[type="text"]
+   - Placeholder: "Enter username"
+   - Required: Yes
+   - Max Length: 50 characters
+   - Validation: Alphanumeric only
+
+2. Password Field
+   - Element ID: password
+   - Element Type: input[type="password"]
+   - Placeholder: "Enter password"
+   - Required: Yes
+   - Min Length: 8 characters
+   - Max Length: 20 characters
+   - Validation: Must contain at least one uppercase, one lowercase, and one number
+
+3. Login Button
+   - Element ID: loginBtn
+   - Element Type: button
+   - Text: "Login"
+   - Action: Submit form
+
+4. Forgot Password Link
+   - Element ID: forgotPassword
+   - Text: "Forgot Password?"
+   - Action: Navigate to password reset page
+
+5. Error Message Display
+   - Element ID: errorMsg
+   - Type: div
+   - Initially hidden
+   - Display: Shows validation errors
+
+Test Scenarios:
+
+Positive Test Cases:
+1. Valid Login
+   - Precondition: User account exists
+   - Input: Valid username and password
+   - Expected: User redirected to dashboard
+   - Test Data: username="testuser", password="Test@123"
+
+2. Remember Me Functionality
+   - Input: Check "Remember Me" checkbox
+   - Expected: Session persists after browser close
+
+Negative Test Cases:
+1. Invalid Username
+   - Input: Non-existent username
+   - Expected: Error message "Invalid credentials"
+
+2. Invalid Password
+   - Input: Wrong password
+   - Expected: Error message "Invalid credentials"
+   - Note: Account locks after 3 failed attempts
+
+3. Empty Username
+   - Input: Leave username field blank
+   - Expected: Error message "Username is required"
+
+4. Empty Password
+   - Input: Leave password field blank
+   - Expected: Error message "Password is required"
+
+5. SQL Injection Prevention
+   - Input: username="admin' OR '1'='1"
+   - Expected: Treated as literal string, login fails
+
+6. XSS Prevention
+   - Input: username="<script>alert('xss')</script>"
+   - Expected: Script tags escaped, no execution
+
+Validation Rules:
+- Username: 3-50 characters, alphanumeric only
+- Password: 8-20 characters, mixed case + numbers required
+- Session timeout: 30 minutes of inactivity
+- Max login attempts: 3 before temporary lock (15 minutes)
+
+API Endpoint:
+POST /api/auth/login
+Request Body: {"username": "string", "password": "string"}
+Response: {"success": boolean, "token": "string", "message": "string"}
+
+Performance Requirements:
+- Login response time: < 2 seconds
+- Page load time: < 1 second
