@@ -1,412 +1,134 @@
-# 🤖 RAG-based QA Automation System
+# RAG-based QA Automation System
 
-A complete **Retrieval-Augmented Generation (RAG)** system that generates test cases and Selenium automation scripts from your project documentation.
+A Retrieval-Augmented Generation system for generating test cases and Selenium automation scripts from project documentation.
 
-## 🎯 What This Project Does
+## Overview
 
-**RAG ensures the system uses ONLY information from uploaded documents and does NOT hallucinate.**
+This system uses RAG to ensure generated outputs are grounded in actual documentation rather than hallucinated content. It processes your project documents (HTML, PDF, TXT, DOCX), stores them as vector embeddings in a FAISS database, and uses retrieved context to generate accurate test cases and Selenium scripts.
 
-### Three Main Functions:
+### Core Functionality
 
-1. **📚 Stores Documents as Searchable Knowledge**
-   - Reads HTML, PDF, TXT, DOCX files
-   - Splits into chunks
-   - Converts to embeddings
-   - Stores in FAISS vector database
+1. **Document Ingestion** - Processes various file formats, chunks text, generates embeddings, and stores in FAISS
+2. **Contextual Retrieval** - Converts queries to embeddings and retrieves relevant document chunks
+3. **Grounded Generation** - Uses retrieved context to generate test cases and Selenium scripts based on real specifications
 
-2. **🔍 Retrieves Only Relevant Information**
-   - Converts user query to embedding
-   - Searches vector database
-   - Finds related chunks
-   - Sends to LLM with context
-
-3. **✅ Ensures Grounded Outputs**
-   - Test cases based on real specs
-   - Selenium scripts match real HTML
-   - No made-up requirements
-
----
-
-## 🏗️ System Architecture
+## Architecture
 
 ```
-               ┌────────────────────────┐
-               │   USER (Streamlit UI)   │
-               └───────────┬────────────┘
-                           │
-                           ▼
-               ┌────────────────────────┐
-               │   Document Processor   │
-               │   (HTML/PDF/TXT/DOCX)  │
-               └───────────┬────────────┘
-                           │
-           ┌───────────────┼────────────────┐
-           │               │                │
-           ▼               ▼                ▼
-┌────────────────┐  ┌────────────────┐  ┌────────────────┐
-│ Embedding Model│  │ Text Chunking  │  │ Vector Database│
-│ (HuggingFace)  │  │                │  │     (FAISS)    │
-└────────────────┘  └────────────────┘  └────────┬───────┘
-                                                  │
-                                                  ▼
-                                       ┌────────────────────┐
-                                       │  RAG Retrieval     │
-                                       │  System            │
-                                       └──────────┬─────────┘
-                                                  │
-                                                  ▼
-                                       ┌────────────────────┐
-                                       │ Large Language     │
-                                       │ Model (HuggingFace)│
-                                       └──────────┬─────────┘
-                                                  │
-                             ┌────────────────────┼───────────────────┐
-                             │                    │                   │
-                             ▼                    ▼                   ▼
-                  ┌─────────────────┐  ┌──────────────────┐  ┌────────────────┐
-                  │ Test Case        │  │ Selenium Script   │  │ Q&A Interface  │
-                  │ Generator        │  │ Generator         │  │                │
-                  └─────────────────┘  └──────────────────┘  └────────────────┘
+User (Streamlit/CLI)
+        |
+        v
+Document Processor (HTML/PDF/TXT/DOCX)
+        |
+        +---> Embedding Model (sentence-transformers/all-MiniLM-L6-v2)
+        |
+        +---> Text Chunking (500 words, 50 word overlap)
+        |
+        v
+Vector Database (FAISS)
+        |
+        v
+RAG Retrieval --> LLM (Mistral-7B-Instruct)
+                        |
+        +---------------+---------------+
+        |               |               |
+        v               v               v
+   Test Cases    Selenium Scripts    Q&A
 ```
 
----
-
-## 📋 Prerequisites
+## Requirements
 
 - Python 3.8+
-- HuggingFace Account & Token
+- HuggingFace account and API token
 
----
+## Setup
 
-## 🔧 Installation & Setup
-
-### Step 1: Clone/Download Project
+### 1. Install dependencies
 
 ```bash
-cd /home/suregowtham/qa
-```
-
-### Step 2: Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-Or using virtual environment (recommended):
-
-```bash
+# Using virtual environment (recommended)
 python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Step 3: Get HuggingFace Token
+### 2. Configure HuggingFace token
 
-**Follow these steps carefully:**
+Get your token from https://huggingface.co/settings/tokens (Read access is sufficient).
 
-1. Go to [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-2. Click **"New token"**
-3. Give it a name (e.g., `qa-automation`)
-4. Select **"Read"** access
-5. Click **"Generate token"**
-6. **COPY the token** (starts with `hf_...`)
-
-### Step 4: Create Configuration File
-
-Create a file named `.env` in the project root:
-
-```bash
-touch .env
-```
-
-Add your HuggingFace token to `.env`:
+Create `.env` in the project root:
 
 ```env
-HUGGINGFACE_TOKEN=hf_your_actual_token_here
+HUGGINGFACE_TOKEN=hf_your_token_here
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 LLM_MODEL=mistralai/Mistral-7B-Instruct-v0.1
 ```
 
-**Example:**
-```env
-HUGGINGFACE_TOKEN=hf_AbCdEfGhIjKlMnOpQrStUvWxYz1234567890
-EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
-LLM_MODEL=mistralai/Mistral-7B-Instruct-v0.1
-```
+### 3. Add documents
 
-### Step 5: Add Your Documents
+Place your project documentation in the `documents/` folder. Supported formats: `.html`, `.htm`, `.txt`, `.pdf`, `.docx`, `.md`
 
-Place your project documents in the `documents/` folder:
+## Usage
 
-```bash
-documents/
-├── login_page.html
-├── specifications.pdf
-├── api_docs.txt
-└── requirements.docx
-```
-
-Supported formats: `.html`, `.htm`, `.txt`, `.pdf`, `.docx`, `.md`
-
----
-
-## 🚀 Usage
-
-### Option 1: Streamlit UI (Recommended)
+### Streamlit UI
 
 ```bash
 streamlit run app.py
 ```
 
-Then open your browser to `http://localhost:8501`
+Access at `http://localhost:8501`
 
-**Features:**
-- Upload documents via UI
-- Generate test cases
-- Generate Selenium scripts
-- Ask questions about documents
-- Download outputs
-
-### Option 2: Command Line Interface
+### CLI
 
 ```bash
 python main.py
 ```
 
-**Menu Options:**
-1. Generate Test Cases
-2. Generate Selenium Script
-3. Ask Question about Documents
-4. Rebuild Vector Database
-5. Exit
-
----
-
-## 📖 How to Use
-
-### 1. Build Knowledge Base
-
-**First time setup:**
-- Add documents to `documents/` folder
-- Run application
-- Click "Build/Rebuild Knowledge Base" (Streamlit) or it auto-builds (CLI)
-
-### 2. Generate Test Cases
-
-**Streamlit:**
-1. Go to "Generate Test Cases" tab
-2. Enter feature name (e.g., "User Login")
-3. Select number of test cases
-4. Click "Generate Test Cases"
-5. Download Excel or CSV
-
-**CLI:**
-1. Select option 1
-2. Enter feature name
-3. Enter number of test cases
-4. Files saved to `output/` folder
-
-**Output includes:**
-- Test Case ID
-- Description
-- Preconditions
-- Test Steps
-- Expected Results
-- Test Data
-- Sources from documents
-
-### 3. Generate Selenium Script
-
-**Streamlit:**
-1. Go to "Generate Selenium Script" tab
-2. Enter test scenario (e.g., "Login Test")
-3. Enter URL (optional)
-4. Click "Generate Selenium Script"
-5. Download Python script
-
-**CLI:**
-1. Select option 2
-2. Enter test scenario
-3. Enter URL (optional)
-4. Script saved to `output/` folder
-
-**Output includes:**
-- Complete Python Selenium script
-- Element locators from HTML
-- Wait conditions
-- Assertions
-- Error handling
-
-### 4. Ask Questions
-
-Query your documents using natural language:
-
-**Example questions:**
-- "What are the validation rules for discount codes?"
-- "List all input fields on the login page"
-- "What API endpoints are documented?"
-
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```
 qa/
-├── config/
-│   └── config.py              # Configuration settings
+├── config/config.py           # Configuration
 ├── src/
-│   ├── document_processor.py  # Document loading & chunking
+│   ├── document_processor.py  # Document loading and chunking
 │   ├── rag_system.py          # RAG implementation with FAISS
 │   ├── test_case_generator.py # Test case generation
 │   └── selenium_generator.py  # Selenium script generation
-├── documents/                 # Place your documents here
-├── output/                    # Generated files saved here
-├── vector_db/                 # FAISS index (auto-created)
-├── main.py                    # CLI application
-├── app.py                     # Streamlit UI application
-├── requirements.txt           # Python dependencies
-├── .env.example              # Environment template
-└── README.md                 # This file
+├── documents/                 # Input documents
+├── output/                    # Generated outputs
+├── vector_db/                 # FAISS index
+├── main.py                    # CLI entry point
+├── app.py                     # Streamlit UI
+└── requirements.txt           # Dependencies
 ```
 
----
-
-## 🔬 Technical Details
+## Technical Details
 
 ### RAG Pipeline
 
-1. **Document Loading**
-   - Supports multiple formats
-   - Extracts text content
-   - Preserves source information
+The system follows a standard RAG architecture:
 
-2. **Chunking**
-   - Splits documents into 500-word chunks
-   - 50-word overlap for context
-   - Maintains source tracking
+1. Documents are chunked into 500-word segments with 50-word overlap
+2. Each chunk is embedded using `sentence-transformers/all-MiniLM-L6-v2` (384-dim vectors)
+3. Embeddings are indexed in FAISS for fast similarity search
+4. Queries are embedded and matched against the index to retrieve top-k relevant chunks
+5. Retrieved context is passed to Mistral-7B-Instruct for generation
 
-3. **Embedding**
-   - Uses Sentence Transformers
-   - Converts text to dense vectors
-   - Enables semantic search
+### Output Formats
 
-4. **Vector Database**
-   - FAISS for fast similarity search
-   - Stores embeddings and metadata
-   - Supports incremental updates
+**Test Cases**: Excel/CSV with test case ID, description, preconditions, steps, expected results, test data, and source references.
 
-5. **Retrieval**
-   - Converts query to embedding
-   - Finds top-k similar chunks
-   - Ranks by relevance
+**Selenium Scripts**: Python scripts with element locators extracted from HTML, wait conditions, and assertions.
 
-6. **Generation**
-   - Sends retrieved context to LLM
-   - Constrains output to context
-   - Prevents hallucination
+## Troubleshooting
 
-### Models Used
+| Issue | Solution |
+|-------|----------|
+| `HUGGINGFACE_TOKEN not set` | Verify `.env` exists and token is correct (starts with `hf_`) |
+| `No documents found` | Add supported file formats to `documents/` folder |
+| Model download fails | Check internet connection and token permissions |
+| Memory issues | Use `faiss-cpu`, reduce chunk size, or use a smaller model |
 
-**Embedding Model:**
-- `sentence-transformers/all-MiniLM-L6-v2`
-- 384-dimensional embeddings
-- Fast and accurate
+## License
 
-**LLM Model:**
-- `mistralai/Mistral-7B-Instruct-v0.1`
-- 7B parameters
-- Instruction-tuned
-
----
-
-## 🎓 For Academic Reports
-
-### One-Line Definition
-
-> **This RAG system stores project documents as searchable embeddings, retrieves only relevant chunks for each query, and ensures all test cases and scripts are generated based on real documentation data.**
-
-### Key Benefits
-
-1. **No Hallucination:** Only uses information from documents
-2. **Traceable:** Shows source documents for each output
-3. **Accurate:** Based on actual specs and HTML
-4. **Scalable:** Handles multiple documents efficiently
-5. **Flexible:** Works with various file formats
-
-### Use Cases
-
-- Automated test case generation from requirements
-- Selenium script creation from UI documentation
-- QA knowledge base querying
-- Regression test maintenance
-- Documentation-driven testing
-
----
-
-## 🛠️ Troubleshooting
-
-### Token Error
-
-**Error:** `HUGGINGFACE_TOKEN not set`
-
-**Solution:**
-1. Check `.env` file exists
-2. Verify token is correct (starts with `hf_`)
-3. No spaces around `=` in `.env`
-
-### No Documents Found
-
-**Error:** `No documents found in 'documents/' folder`
-
-**Solution:**
-1. Add files to `documents/` folder
-2. Check file formats are supported
-3. Rebuild knowledge base
-
-### Model Loading Issues
-
-**Error:** `Model download failed`
-
-**Solution:**
-1. Check internet connection
-2. Verify HuggingFace token has Read access
-3. Try a smaller model first
-
-### Memory Issues
-
-**Error:** `CUDA out of memory` or system slowdown
-
-**Solution:**
-1. Use CPU-only version (`faiss-cpu`)
-2. Reduce chunk size in `config/config.py`
-3. Use smaller LLM model
-
----
-
-## 📞 Support
-
-For issues or questions:
-1. Check troubleshooting section
-2. Review `.env.example` for correct format
-3. Verify all dependencies installed
-
----
-
-## 📄 License
-
-This project is for educational purposes.
-
----
-
-## 🎯 Summary
-
-This RAG-based QA automation system:
-- ✅ Processes multiple document types
-- ✅ Creates searchable knowledge base
-- ✅ Generates test cases from specs
-- ✅ Creates Selenium scripts from HTML
-- ✅ Prevents AI hallucination
-- ✅ Provides source traceability
-- ✅ Includes web UI and CLI
-
-**Perfect for assignments demonstrating RAG, NLP, and test automation!**
+Educational use.

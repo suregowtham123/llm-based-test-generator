@@ -1,12 +1,14 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+# Load .env and override any existing environment variables
+load_dotenv(override=True)
 
 class Config:
-    HUGGINGFACE_TOKEN = os.getenv('HUGGINGFACE_TOKEN')
+    # HuggingFace token is optional - models work without it for public models
+    HUGGINGFACE_TOKEN = os.getenv('HUGGINGFACE_TOKEN', '')
     EMBEDDING_MODEL = os.getenv('EMBEDDING_MODEL', 'sentence-transformers/all-MiniLM-L6-v2')
-    LLM_MODEL = os.getenv('LLM_MODEL', 'mistralai/Mistral-7B-Instruct-v0.1')
+    LLM_MODEL = os.getenv('LLM_MODEL', 'google/flan-t5-base')
     
     CHUNK_SIZE = 500
     CHUNK_OVERLAP = 50
@@ -18,6 +20,5 @@ class Config:
     
     @classmethod
     def validate(cls):
-        if not cls.HUGGINGFACE_TOKEN:
-            raise ValueError("HUGGINGFACE_TOKEN not set. Please check .env file")
+        # No longer require HuggingFace token - public models work without it
         return True

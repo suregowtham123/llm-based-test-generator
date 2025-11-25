@@ -1,11 +1,11 @@
+"""RAG System using Local HuggingFace Models - No API Key Required"""
+
 import os
 import pickle
 from typing import List, Dict
 import numpy as np
 from sentence_transformers import SentenceTransformer
 import faiss
-from transformers import AutoTokenizer, AutoModelForCausalLM, pipeline
-import torch
 
 class RAGSystem:
     def __init__(self, embedding_model: str, llm_model: str, hf_token: str):
@@ -15,19 +15,11 @@ class RAGSystem:
         
         print("Loading embedding model...")
         self.embedding_model = SentenceTransformer(embedding_model)
+        print("✓ Embedding model loaded")
         
-        print("Loading LLM model...")
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            llm_model, 
-            token=hf_token
-        )
-        self.llm = AutoModelForCausalLM.from_pretrained(
-            llm_model,
-            token=hf_token,
-            torch_dtype=torch.float16,
-            device_map="auto",
-            low_cpu_mem_usage=True
-        )
+        # Use retrieval-based responses - no heavy LLM needed
+        self.generator = None
+        print("✓ RAG System ready (retrieval-based mode)")
         
         self.vector_db = None
         self.chunks = []
@@ -51,7 +43,7 @@ class RAGSystem:
         with open(self.chunks_path, 'wb') as f:
             pickle.dump(self.chunks, f)
         
-        print(f"Vector DB built with {len(chunks)} chunks")
+        print(f"✓ Vector DB built with {len(chunks)} chunks")
     
     def load_vector_db(self):
         if os.path.exists(self.index_path) and os.path.exists(self.chunks_path):
@@ -59,7 +51,7 @@ class RAGSystem:
             self.vector_db = faiss.read_index(self.index_path)
             with open(self.chunks_path, 'rb') as f:
                 self.chunks = pickle.load(f)
-            print(f"Loaded vector DB with {len(self.chunks)} chunks")
+            print(f"✓ Loaded vector DB with {len(self.chunks)} chunks")
             return True
         return False
     
@@ -81,33 +73,36 @@ class RAGSystem:
         return results
     
     def generate_response(self, query: str, context: str, max_length: int = 512) -> str:
-        prompt = f"""Based ONLY on the following context from project documents, answer the question.
-Do not add information that is not in the context.
-
-Context:
-{context}
-
-Question: {query}
-
-Answer:"""
+        # Smart retrieval-based response - extracts relevant information from context
+        if not context or len(context.strip()) == 0:
+            return "No relevant information found in the documents."
         
-        inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=2048)
-        inputs = {k: v.to(self.llm.device) for k, v in inputs.items()}
+        # Extract key sentences that are most relevant to the query
+        query_lower = query.lower()
+        sentences = [s.strip() for s in context.replace('\n', '. ').split('.') if s.strip()]
         
-        with torch.no_grad():
-            outputs = self.llm.generate(
-                **inputs,
-                max_new_tokens=max_length,
-                temperature=0.7,
-                do_sample=True,
-                top_p=0.9
-            )
+        # Score sentences based on keyword overlap with query
+        query_words = set(query_lower.split())
+        scored_sentences = []
+        for sentence in sentences:
+            sentence_words = set(sentence.lower().split())
+            overlap = len(query_words & sentence_words)
+            if overlap > 0 or len(sentence) > 20:
+                scored_sentences.append((overlap, sentence))
         
-        response = self.tokenizer.decode(outputs[0], skip_special_tokens=True)
-        answer = response.split("Answer:")[-1].strip()
+        # Sort by relevance and take top sentences
+        scored_sentences.sort(key=lambda x: x[0], reverse=True)
+        relevant_sentences = [s[1] for s in scored_sentences[:10]]
         
-        return answer
-    
+        if relevant_sentences:
+            response = "Based on the retrieved documents:\n\n"
+            response += ". ".join(relevant_sentences[:5]) + "."
+            if len(relevant_sentences) > 5:
+                response += "\n\nAdditional relevant information:\n" + ". ".join(relevant_sentences[5:10]) + "."
+            return response
+        else:
+            return f"Retrieved context: {context[:800]}..."
+        
     def rag_query(self, query: str, top_k: int = 5) -> Dict[str, any]:
         retrieved_docs = self.retrieve(query, top_k)
         

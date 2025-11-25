@@ -31,6 +31,14 @@ def initialize_system():
             Config.HUGGINGFACE_TOKEN
         )
         
+        # Automatically load existing vector database on startup
+        if os.path.exists("vector_db/faiss.index") and os.path.exists("vector_db/chunks.pkl"):
+            try:
+                rag_system.load_vector_db()
+                print("✓ Auto-loaded existing vector database on startup")
+            except Exception as e:
+                print(f"⚠ Could not auto-load vector DB: {e}")
+        
         return doc_processor, rag_system, None
     except ValueError as e:
         return None, None, str(e)
@@ -61,34 +69,23 @@ def main():
     doc_processor, rag_system, error = initialize_system()
     
     if error:
-        st.error("❌ Configuration Error")
-        st.markdown(f"**Error:** {error}")
-        st.markdown("""
-        ### How to Get HuggingFace Token:
-        1. Go to [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-        2. Click **'New token'**
-        3. Give it a name (e.g., 'qa-automation')
-        4. Select **'Read'** access
-        5. Copy the token
-        6. Create a `.env` file in the project root
-        7. Add: `HUGGINGFACE_TOKEN=your_token_here`
-        
-        ### Example .env file:
-        ```
-        HUGGINGFACE_TOKEN=hf_abcdefghijklmnopqrstuvwxyz1234567890
-        EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
-        LLM_MODEL=mistralai/Mistral-7B-Instruct-v0.1
-        ```
-        """)
+        st.error(f"❌ Configuration Error: {error}")
         return
     
     st.sidebar.header("📂 Document Management")
+    
+    # Show vector database status
+    if rag_system.vector_db is not None and len(rag_system.chunks) > 0:
+        st.sidebar.success(f"✅ Knowledge Base Ready ({len(rag_system.chunks)} chunks)")
+    else:
+        st.sidebar.warning("⚠️ Knowledge Base Not Loaded")
     
     if st.sidebar.button("🔄 Build/Rebuild Knowledge Base"):
         with st.spinner("Processing documents..."):
             success, message = load_documents(doc_processor, rag_system)
             if success:
                 st.sidebar.success(f"✅ {message}")
+                st.rerun()  # Refresh to show updated status
             else:
                 st.sidebar.error(f"❌ {message}")
     

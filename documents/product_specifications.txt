@@ -1,0 +1,15 @@
+﻿# Product Specifications
+
+## Feature: Discount Code
+- The coupon code SAVE15 provides a 15% discount on the total cart value.
+- Only one discount code can be applied at a time.
+- If an invalid code is entered, the system must show an error message: "Invalid discount code".
+
+## Feature: Shipping Charges
+- Standard shipping is free for all orders.
+- Express shipping costs ₹150 extra.
+- User must select one shipping method before payment.
+
+## Feature: Payment Button Behavior
+- The "Pay Now" button must remain disabled until all required fields (Name, Email, Address) are filled.
+- Once the form is valid, clicking "Pay Now" should show the message: "Payment Successful!".
